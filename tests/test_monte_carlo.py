@@ -3,12 +3,14 @@
 import math
 
 import numpy as np
+import pytest
 
 from monte_carlo_simulation.mission_reliability import (
     DEEP_SPACE_SUBSYSTEMS,
     FailureMode,
     MissionConfig,
     MissionReliabilitySimulator,
+    SubsystemConfig,
 )
 from monte_carlo_simulation.radiation_environment import (
     RadiationEnvironmentConfig,
@@ -133,6 +135,15 @@ class TestMissionReliabilitySimulator:
         import matplotlib.pyplot as plt
 
         plt.close(fig)
+
+    def test_negative_zero_mtbf_rejected(self):
+        config = MissionConfig(
+            name="Bad MTBF",
+            duration_hours=8766,
+            subsystems=[SubsystemConfig("CDH", FailureMode.RANDOM, mtbf_hours=-0.0)],
+        )
+        with pytest.raises(ValueError, match="scale < 0"):
+            MissionReliabilitySimulator(n_samples=10, seed=0).run_reliability_analysis(config)
 
 
 class TestRadiationEnvironmentModel:

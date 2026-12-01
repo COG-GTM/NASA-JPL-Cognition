@@ -258,7 +258,8 @@ class MissionReliabilitySimulator:
         """Map standard-exponential draws to unit failure times for a subsystem.
 
         Equivalent to ``rng.exponential(scale)`` (``scale * E``) and
-        ``rng.weibull(shape)`` (``E ** (1 / shape)``) drawn one at a time.
+        ``rng.weibull(shape)`` (``E ** (1 / shape)``) drawn one at a time, including
+        their argument checks.
         """
         if subsystem.failure_mode in (FailureMode.WEAROUT, FailureMode.THERMAL_CYCLING):
             # Weibull distribution (increasing failure rate)
@@ -267,7 +268,10 @@ class MissionReliabilitySimulator:
             )
             if subsystem.weibull_shape < 0:
                 raise ValueError("a < 0")
-            return exp_draws ** (1.0 / subsystem.weibull_shape) * scale
+            # Scalar libm pow, as Generator.weibull uses: NumPy's SIMD pow can differ by 1 ulp.
+            exponent = 1.0 / subsystem.weibull_shape
+            powed = np.array([math.pow(e, exponent) for e in exp_draws.ravel().tolist()])
+            return powed.reshape(exp_draws.shape) * scale
 
         if subsystem.failure_mode == FailureMode.RADIATION_SEE:
             # Poisson process for single-event effects: time to first critical SEE
@@ -276,7 +280,7 @@ class MissionReliabilitySimulator:
         else:
             # Exponential distribution (constant failure rate)
             scale = subsystem.mtbf_hours
-        if scale < 0:
+        if np.signbit(scale) and not np.isnan(scale):
             raise ValueError("scale < 0")
         return scale * exp_draws
 
