@@ -190,33 +190,28 @@ class MissionReliabilitySimulator:
             f"{self.n_samples} samples, {config.duration_hours / 8766:.1f} year mission"
         )
 
-        mission_lifetimes = np.zeros(self.n_samples)
-        subsystem_failures: dict[str, np.ndarray] = {
-            sub.name: np.zeros(self.n_samples) for sub in config.subsystems
-        }
-        mission_successes = np.zeros(self.n_samples, dtype=bool)
+        # One standard-exponential draw per (sample, subsystem, unit), in the same
+        # row-major order as a per-sample loop, so results match it bit for bit.
+        unit_counts = [sub.redundancy_level for sub in config.subsystems]
+        draws = self.rng.standard_exponential((self.n_samples, sum(unit_counts)))
 
-        for i in range(self.n_samples):
-            first_critical_failure = config.duration_hours
-            mission_ok = True
+        subsystem_failures: dict[str, np.ndarray] = {}
+        mission_lifetimes = np.full(self.n_samples, config.duration_hours, dtype=float)
+        mission_successes = np.ones(self.n_samples, dtype=bool)
 
-            for subsystem in config.subsystems:
-                # Generate failure time for each redundant unit
-                failure_times = self._generate_failure_times(subsystem, subsystem.redundancy_level)
+        col = 0
+        for subsystem, n_units in zip(config.subsystems, unit_counts):
+            unit_times = self._failure_times_from_draws(subsystem, draws[:, col : col + n_units])
+            col += n_units
 
-                # System failure = all redundant units failed
-                system_failure_time = max(failure_times)
-                subsystem_failures[subsystem.name][i] = system_failure_time
+            # System failure = all redundant units failed
+            system_failure_times = unit_times.max(axis=1)
+            subsystem_failures[subsystem.name] = system_failure_times
 
-                # Check if subsystem fails before mission end
-                if system_failure_time < config.duration_hours:
-                    if subsystem.is_critical:
-                        mission_ok = False
-                        if system_failure_time < first_critical_failure:
-                            first_critical_failure = system_failure_time
-
-            mission_lifetimes[i] = first_critical_failure
-            mission_successes[i] = mission_ok
+            if subsystem.is_critical:
+                failed_early = system_failure_times < config.duration_hours
+                mission_successes &= ~failed_early
+                np.minimum(mission_lifetimes, system_failure_times, out=mission_lifetimes)
 
         # Compute statistics
         success_rate = float(np.mean(mission_successes))
@@ -257,33 +252,33 @@ class MissionReliabilitySimulator:
             availability=availability,
         )
 
-    def _generate_failure_times(self, subsystem: SubsystemConfig, n_units: int) -> list[float]:
-        """Generate failure times for redundant subsystem units."""
-        failure_times = []
-        for _ in range(n_units):
-            if subsystem.failure_mode == FailureMode.RANDOM:
-                # Exponential distribution (constant failure rate)
-                t_fail = float(self.rng.exponential(subsystem.mtbf_hours))
+    def _failure_times_from_draws(
+        self, subsystem: SubsystemConfig, exp_draws: np.ndarray
+    ) -> np.ndarray:
+        """Map standard-exponential draws to unit failure times for a subsystem.
 
-            elif subsystem.failure_mode in (FailureMode.WEAROUT, FailureMode.THERMAL_CYCLING):
-                # Weibull distribution (increasing failure rate)
-                scale = subsystem.mtbf_hours / np.exp(
-                    np.log(math.gamma(1 + 1 / subsystem.weibull_shape))
-                )
-                t_fail = float(self.rng.weibull(subsystem.weibull_shape) * scale)
+        Equivalent to ``rng.exponential(scale)`` (``scale * E``) and
+        ``rng.weibull(shape)`` (``E ** (1 / shape)``) drawn one at a time.
+        """
+        if subsystem.failure_mode in (FailureMode.WEAROUT, FailureMode.THERMAL_CYCLING):
+            # Weibull distribution (increasing failure rate)
+            scale = subsystem.mtbf_hours / np.exp(
+                np.log(math.gamma(1 + 1 / subsystem.weibull_shape))
+            )
+            if subsystem.weibull_shape < 0:
+                raise ValueError("a < 0")
+            return exp_draws ** (1.0 / subsystem.weibull_shape) * scale
 
-            elif subsystem.failure_mode == FailureMode.RADIATION_SEE:
-                # Poisson process for single-event effects
-                see_rate = 1.0 / subsystem.mtbf_hours
-                # Time to first critical SEE
-                t_fail = float(self.rng.exponential(1.0 / see_rate))
-
-            else:
-                t_fail = float(self.rng.exponential(subsystem.mtbf_hours))
-
-            failure_times.append(t_fail)
-
-        return failure_times
+        if subsystem.failure_mode == FailureMode.RADIATION_SEE:
+            # Poisson process for single-event effects: time to first critical SEE
+            see_rate = 1.0 / subsystem.mtbf_hours
+            scale = 1.0 / see_rate
+        else:
+            # Exponential distribution (constant failure rate)
+            scale = subsystem.mtbf_hours
+        if scale < 0:
+            raise ValueError("scale < 0")
+        return scale * exp_draws
 
     def plot_results(
         self,
