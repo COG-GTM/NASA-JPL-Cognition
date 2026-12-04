@@ -187,10 +187,10 @@ npm run preview  # Preview production build
 
 ## Python Toolkit Installation
 
-From the repository root, install into a virtual environment (system Python on Ubuntu 24.04 / Debian 12 refuses a global `pip install` with `externally-managed-environment`, PEP 668):
+From the repository root, install into a virtual environment (system Python on Ubuntu 24.04 / Debian 12 refuses a global `pip install` with `externally-managed-environment`, PEP 668). On Debian/Ubuntu, install the venv module first with `sudo apt install python3-venv`.
 
 ```bash
-python3 -m venv .venv          # on Debian/Ubuntu: sudo apt install python3-venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 ```
