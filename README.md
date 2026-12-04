@@ -155,6 +155,8 @@ The toolkit includes a browser-based showcase that walks you through each module
 
 ### Quick Start (Web UI)
 
+Requires Node.js `^20.19.0` or `>=22.12.0` (Vite 8's minimum; older Node, such as Ubuntu 24.04's apt `nodejs` 18, fails at `npm run dev` with `does not provide an export named 'styleText'`). The web UI is static and does not need the Python toolkit installed.
+
 ```bash
 # Clone the repo
 git clone https://github.com/COG-GTM/NASA-JPL-Cognition.git
@@ -185,7 +187,11 @@ npm run preview  # Preview production build
 
 ## Python Toolkit Installation
 
+From the repository root, install into a virtual environment (system Python on Ubuntu 24.04 / Debian 12 refuses a global `pip install` with `externally-managed-environment`, PEP 668):
+
 ```bash
+python3 -m venv .venv          # on Debian/Ubuntu: sudo apt install python3-venv
+source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
@@ -195,6 +201,8 @@ pip install -e ".[dev]"
 - numpy, scipy, matplotlib, pandas, astropy, scikit-learn, plotly, h5py, requests, tqdm
 
 ## Testing
+
+With the virtual environment active, from the repository root:
 
 ```bash
 PYTHONPATH=. MPLBACKEND=Agg pytest tests/ -v
