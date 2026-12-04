@@ -24,7 +24,9 @@ analyzer = MarsSurfaceAnalyzer(api_key="DEMO_KEY")
 images = analyzer.fetch_rover_images(rover="curiosity", sol=1000, camera="NAVCAM")
 for img in images[:5]:
     classification = analyzer.classify_terrain(img)
-    print(f"Sol {img.sol}: {classification.dominant_terrain} ({classification.roughness_index:.3f})")
+    print(
+        f"Sol {img.sol}: {classification.dominant_terrain} ({classification.roughness_index:.3f})"
+    )
 
 # Asteroid tracking
 tracker = NearEarthObjectTracker()
@@ -52,7 +54,9 @@ Python-based spacecraft dynamics and control — the open-source equivalent of S
 
 ```python
 from spacecraft_control_simulation import (
-    SpacecraftAttitudeController, OrbitalMechanicsSimulator, PropulsionSystemModel
+    SpacecraftAttitudeController,
+    OrbitalMechanicsSimulator,
+    PropulsionSystemModel,
 )
 
 # Attitude control simulation
@@ -70,7 +74,7 @@ controller.plot_results(result, output_path="attitude_sim.png")
 sim = OrbitalMechanicsSimulator()
 transfer = sim.compute_hohmann_transfer(400, 35786)  # LEO to GEO
 print(f"Total delta-V: {transfer.total_delta_v_ms:.1f} m/s")
-print(f"Transfer time: {transfer.transfer_time_s/3600:.2f} hours")
+print(f"Transfer time: {transfer.transfer_time_s / 3600:.2f} hours")
 
 # Propulsion trade study
 prop = PropulsionSystemModel()
@@ -91,24 +95,29 @@ Monte Carlo methods for spacecraft mission analysis — trajectory uncertainty, 
 
 ```python
 from monte_carlo_simulation import (
-    TrajectoryUncertaintyAnalyzer, MissionReliabilitySimulator, RadiationEnvironmentModel
+    TrajectoryUncertaintyAnalyzer,
+    MissionReliabilitySimulator,
+    RadiationEnvironmentModel,
 )
 
 # EDL Monte Carlo (Mars landing dispersion)
 analyzer = TrajectoryUncertaintyAnalyzer(n_samples=10000)
 result = analyzer.run_edl_monte_carlo()
-print(f"99% landing ellipse: {result.percentile_99_ellipse_km[0]:.1f} x "
-      f"{result.percentile_99_ellipse_km[1]:.1f} km")
+print(
+    f"99% landing ellipse: {result.percentile_99_ellipse_km[0]:.1f} x "
+    f"{result.percentile_99_ellipse_km[1]:.1f} km"
+)
 print(f"Success rate: {result.success_rate:.1%}")
 
 # Mission reliability (deep-space mission)
 sim = MissionReliabilitySimulator(n_samples=10000)
 result = sim.run_reliability_analysis()
 print(f"Mission success probability: {result.mission_success_rate:.3f}")
-print(f"Mean time to failure: {result.mean_time_to_first_failure_hours/8766:.1f} years")
+print(f"Mean time to failure: {result.mean_time_to_first_failure_hours / 8766:.1f} years")
 
 # Radiation environment (Europa Clipper-like)
 from monte_carlo_simulation.radiation_environment import RadiationEnvironmentConfig
+
 rad = RadiationEnvironmentModel(n_samples=10000)
 config = RadiationEnvironmentConfig(environment_type="jupiter", mission_duration_years=6.0)
 result = rad.run_analysis(config)
@@ -137,6 +146,7 @@ print(f"RUL: {prediction.predicted_rul_cycles:.0f} cycles ({prediction.confidenc
 
 # Ice sheet mass change (Greenland)
 from nasa_enhanced_usecases.cryosphere_analysis.ice_sheet_analysis import GREENLAND
+
 ice = IceSheetAnalyzer()
 result = ice.analyze_mass_change(region=GREENLAND, start_year=2003.0, end_year=2023.0)
 print(f"Mass loss rate: {result.mass_rate_gt_yr:.0f} Gt/yr")
